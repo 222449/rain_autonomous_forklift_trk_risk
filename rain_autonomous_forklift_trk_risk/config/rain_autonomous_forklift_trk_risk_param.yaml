@@ -1,0 +1,35 @@
+/**:
+  ros__parameters:
+    # 그리드 및 맵 설정
+    grid:
+      resolution: 0.4           # 그리드 해상도 (m/cell)
+      map_size_m: 40.0          # 맵 전체 크기 (m)
+      center_x: 0.0             # 그리드 중심 X
+      center_y: 0.0             # 그리드 중심 Y
+      
+    tracker:
+      box_type: "OpenPCDet"     # Bbox 타입 (OpenPCDet, Kitti, Waymo)
+      tracking_features: false
+      bb_as_features: false
+      
+    kalman_filter:
+      state_func_covariance: 100.0
+      measure_func_covariance: 0.1
+      prediction_score_decay: 0.03
+      lidar_scanning_frequency: 10.0
+      
+    thresholds:
+      max_prediction_num: 5
+      max_prediction_num_for_new_object: 3
+      input_score: 0.5
+      init_score: 0.8
+      update_score: 0.5
+      post_score: 0.5
+      
+    risk:
+      covariance_inflation_factor: 30.0  # 공분산 확대 계수
+      chi2_threshold: 5.99               # 카이제곱 임계값
+      r_max: 20.0                        # 최대 센서 거리
+      
+    # Latency control (-1: global, >=0: sliding window)
+    latency: -1.0
