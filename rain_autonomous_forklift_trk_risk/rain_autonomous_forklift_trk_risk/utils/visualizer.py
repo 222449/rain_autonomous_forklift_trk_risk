@@ -6,14 +6,22 @@ from visualization_msgs.msg import Marker, MarkerArray
 from std_msgs.msg import ColorRGBA
 
 class Visualizer:
-    def __init__(self, node, grid_params):
+    def __init__(self, node, cfg):
         self.node = node
-        self.grid_size = grid_params.resolution
-        self.map_size_m = grid_params.map_size_m
         
-        # 그리드 원점 및 크기 계산
-        self.origin_2d = np.array([grid_params.center_x - self.map_size_m/2,
-                                   grid_params.center_y - self.map_size_m/2])
+        # Grid Settings
+        self.grid_size = cfg.grid.resolution
+        self.map_size_m = cfg.grid.map_size_m
+        
+        # Frame Setting
+        self.fixed_frame = cfg.point_cloud_map_pub_topic_frame
+
+        # Topics
+        self.topics = cfg # Use flat config directly
+
+        # Calculate Grid
+        self.origin_2d = np.array([cfg.grid.center_x - self.map_size_m/2,
+                                   cfg.grid.center_y - self.map_size_m/2])
         self.width = int(self.map_size_m / self.grid_size)
         self.height = int(self.map_size_m / self.grid_size)
 
@@ -30,14 +38,13 @@ class Visualizer:
         self.bev_grid_points_xyz = np.stack((cx.ravel(), cy.ravel(), np.full(self.width*self.height, -2.4)), axis=-1)
 
         # Publishers 생성
-        self.pub_bev = node.create_publisher(MarkerArray, '/bev_grid', 10)
-        self.pub_obj = node.create_publisher(MarkerArray, '/tracked_objects', 10)
-        self.pub_traj = node.create_publisher(MarkerArray, '/trajectory', 10)
-        self.pub_heatmap = node.create_publisher(MarkerArray, '/final_risk_heatmap', 10)
-        self.pub_cov = node.create_publisher(MarkerArray, '/covariance_ellipse', 10)
-        self.pub_range = node.create_publisher(MarkerArray, '/sensor_range', 10)
-        self.pub_text = node.create_publisher(MarkerArray, '/frame_text', 10)
-        self.pub_eval = node.create_publisher(MarkerArray, '/eval_cells', 10)
+        self.pub_bev = node.create_publisher(MarkerArray, self.topics.bev_grid_pub_topic, 10)
+        self.pub_obj = node.create_publisher(MarkerArray, self.topics.tracked_objects_pub_topic, 10)
+        self.pub_traj = node.create_publisher(MarkerArray, self.topics.trajectory_pub_topic, 10)
+        self.pub_heatmap = node.create_publisher(MarkerArray, self.topics.heatmap_pub_topic, 10)
+        self.pub_range = node.create_publisher(MarkerArray, self.topics.sensor_range_pub_topic, 10)
+        self.pub_text = node.create_publisher(MarkerArray, self.topics.frame_text_pub_topic, 10)
+        self.pub_eval = node.create_publisher(MarkerArray, self.topics.eval_cells_pub_topic, 10)
 
     def publish_tracked_markers(self, boxes, ids, stamp):
         """추적된 객체 Bbox 및 ID 텍스트 발행"""
@@ -100,55 +107,6 @@ class Visualizer:
         
         self.pub_heatmap.publish(MarkerArray(markers=[marker]))
 
-    def publish_covariance_ellipses(self, tracker, tracked_ids, stamp, chi2_thresh):
-        """공분산 타원 발행"""
-        marker_array = MarkerArray()
-        marker_array.markers.append(Marker(action=Marker.DELETEALL))
-        
-        scale_factor = math.sqrt(chi2_thresh)
-        
-        for track_id in tracked_ids:
-            tid = int(track_id)
-            if tid not in tracker.active_trajectories: continue
-            
-            traj = tracker.active_trajectories[tid]
-            last_ts = max(traj.trajectory.keys())
-            obj = traj.trajectory[last_ts]
-            
-            state = obj.updated_state if obj.updated_state is not None else obj.predicted_state
-            cov = obj.updated_covariance if obj.updated_covariance is not None else obj.predicted_covariance
-            
-            if state is None or cov is None: continue
-            
-            pos = state[0:2].flatten()
-            cov2d = cov[0:2, 0:2]
-            
-            try:
-                vals, vecs = np.linalg.eig(cov2d)
-            except np.linalg.LinAlgError:
-                continue
-            
-            m = Marker(header=self._header(stamp), ns="covariance_ellipse", id=tid, type=Marker.CYLINDER, action=Marker.ADD)
-            m.pose.position = Point(x=float(pos[0]), y=float(pos[1]), z=float(state[2].flatten()[0]) - 2.3)
-            
-            yaw = math.atan2(vecs[1, 0], vecs[0, 0])
-            m.pose.orientation.z = math.sin(yaw/2)
-            m.pose.orientation.w = math.cos(yaw/2)
-            
-            m.scale.x = math.sqrt(max(vals[0].real, 0)) * scale_factor * 2.0
-            m.scale.y = math.sqrt(max(vals[1].real, 0)) * scale_factor * 2.0
-            m.scale.z = 0.05
-            m.lifetime.nanosec = 1000000000
-            
-            if tid in self.color_map:
-                c = self.color_map[tid]
-                m.color = ColorRGBA(r=c.r, g=c.g, b=c.b, a=0.8)
-            else:
-                m.color = ColorRGBA(r=1.0, g=1.0, b=1.0, a=0.8)
-                
-            marker_array.markers.append(m)
-        self.pub_cov.publish(marker_array)
-
     def publish_bev_grid(self, bev_grid, sensor_range_mask, stamp):
         """BEV 그리드(센싱 가능 영역) 발행"""
         marker = Marker(header=self._header(stamp), ns="bev_grid", id=0, type=Marker.CUBE_LIST, action=Marker.ADD)
@@ -173,6 +131,9 @@ class Visualizer:
             visible_points = self.bev_grid_points_xyz[visible_indices]
             marker.points = [Point(x=p[0], y=p[1], z=p[2]) for p in visible_points]
             marker.colors = [self.color_visible] * len(marker.points)
+            self.pub_bev.publish(MarkerArray(markers=[marker]))
+        else:
+            marker.action = Marker.DELETE
             self.pub_bev.publish(MarkerArray(markers=[marker]))
 
     def publish_trajectories(self, tracker, stamp):
@@ -280,6 +241,6 @@ class Visualizer:
 
     def _header(self, stamp):
         m = Marker()
-        m.header.frame_id = "map"
+        m.header.frame_id = self.fixed_frame
         m.header.stamp = stamp
         return m.header

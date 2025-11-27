@@ -1,11 +1,31 @@
-/**:
+/object_tracker_spatial_risk:
   ros__parameters:
+
+    # Subscriber
+    current_pose_sub_topic: "/rain/autonomous_forklift/current_pose"
+    point_cloud_map_sub_topic: "/rain/autonomous_forklift/map_pc"
+    object_marker_sub_topic: "/rain/autonomous_forklift/obj_marker"
+
+    # Publisher
+    current_pose_pub_topic: "/rain/autonomous_forklift/current_posed"
+    point_cloud_map_pub_topic: "/rain/autonomous_forklift/map_pcd"
+    bev_grid_pub_topic: "/rain/autonomous_forklift/bev_grid"
+    tracked_objects_pub_topic: "/rain/autonomous_forklift/tracked_objects"
+    trajectory_pub_topic: "/rain/autonomous_forklift/trajectory"
+    heatmap_pub_topic: "/rain/autonomous_forklift/risk_heatmap"
+    sensor_range_pub_topic: "/rain/autonomous_forklift/sensor_range"
+    frame_text_pub_topic: "/rain/autonomous_forklift/frame_text"
+    eval_cells_pub_topic: "/rain/autonomous_forklift/eval_cells"
+
+    # Fixed Frame
+    point_cloud_map_pub_topic_frame: "map"
+
     # 그리드 및 맵 설정
     grid:
-      resolution: 0.4           # 그리드 해상도 (m/cell)
-      map_size_m: 40.0          # 맵 전체 크기 (m)
-      center_x: 0.0             # 그리드 중심 X
-      center_y: 0.0             # 그리드 중심 Y
+      resolution: 0.4
+      map_size_m: 40.0
+      center_x: 0.0
+      center_y: 0.0 
       
     tracker:
       box_type: "OpenPCDet"     # Bbox 타입 (OpenPCDet, Kitti, Waymo)
@@ -27,9 +47,6 @@
       post_score: 0.5
       
     risk:
-      covariance_inflation_factor: 30.0  # 공분산 확대 계수
-      chi2_threshold: 5.99               # 카이제곱 임계값
-      r_max: 20.0                        # 최대 센서 거리
-      
-    # Latency control (-1: global, >=0: sliding window)
-    latency: -1.0
+      covariance_inflation_factor: 30.0
+      chi2_threshold: 5.99
+      r_max: 20.0

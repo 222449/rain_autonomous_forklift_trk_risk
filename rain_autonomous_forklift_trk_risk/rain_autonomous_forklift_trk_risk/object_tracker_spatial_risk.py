@@ -27,10 +27,30 @@ class RiskEstimationNode(Node):
         super().__init__('rain_autonomous_forklift_trk_risk')
         self.get_logger().info("Spatial Risk Analysis Node Initializing...")
 
-        # --- 1. Load Parameters ---
+        # 1. Parameter Declaration (Flat Style)
         self.declare_parameters(
             namespace='',
             parameters=[
+                # Subscriber Topics
+                ('current_pose_sub_topic', '/rain/autonomous_forklift/current_pose'),
+                ('point_cloud_map_sub_topic', '/rain/autonomous_forklift/map_pc'),
+                ('object_marker_sub_topic', '/rain/autonomous_forklift/obj_marker'),
+                
+                # Publisher Topics
+                ('current_pose_pub_topic', '/rain/autonomous_forklift/current_posed'),
+                ('point_cloud_map_pub_topic', '/rain/autonomous_forklift/map_pcd'),
+                ('bev_grid_pub_topic', '/rain/autonomous_forklift/bev_grid'),
+                ('tracked_objects_pub_topic', '/rain/autonomous_forklift/tracked_objects'),
+                ('trajectory_pub_topic', '/rain/autonomous_forklift/trajectory'),
+                ('heatmap_pub_topic', '/rain/autonomous_forklift/risk_heatmap'),
+                ('sensor_range_pub_topic', '/rain/autonomous_forklift/sensor_range'),
+                ('frame_text_pub_topic', '/rain/autonomous_forklift/frame_text'),
+                ('eval_cells_pub_topic', '/rain/autonomous_forklift/eval_cells'),
+                
+                # Frame
+                ('point_cloud_map_pub_topic_frame', 'map'),
+
+                # Algorithm Params
                 ('grid.resolution', 0.4),
                 ('grid.map_size_m', 40.0),
                 ('grid.center_x', 0.0),
@@ -62,7 +82,11 @@ class RiskEstimationNode(Node):
         )
         with open(config_path, 'r') as f:
             yaml_params = yaml.safe_load(f)
-            if '/**' in yaml_params:
+            target_namespace = '/object_tracker_spatial_risk'
+    
+            if target_namespace in yaml_params:
+                yaml_params = yaml_params[target_namespace]['ros__parameters']
+            elif '/**' in yaml_params:
                 yaml_params = yaml_params['/**']['ros__parameters']
             
         self.cfg = EasyDict(yaml_params)
@@ -87,17 +111,17 @@ class RiskEstimationNode(Node):
             cell_coords_dict={'A':(42,25), 'B':(52,50), 'C':(65,25)}, 
             grid_shape=(self.height, self.width)
         )
-        self.viz = Visualizer(self, self.cfg.grid)
+        self.viz = Visualizer(self, self.cfg)
 
         # --- 3. ROS Interfaces ---
         self.tf_broadcaster = TransformBroadcaster(self)
-        self.pcd_pub = self.create_publisher(PointCloud2, '/map_pcd', 10)
-        self.pose_pub = self.create_publisher(PoseStamped, '/current_posed', 10)
+        self.pcd_pub = self.create_publisher(PointCloud2, self.cfg.point_cloud_map_pub_topic, 10)
+        self.pose_pub = self.create_publisher(PoseStamped, self.cfg.current_pose_pub_topic, 10)
         
         # [Sync Group] map_pc(LiDAR) + current_pose(Position) : Strict Sync
         # message_filters.Subscriber 사용
-        self.pcd_sub = Subscriber(self, PointCloud2, '/map_pc')
-        self.pose_sub = Subscriber(self, PoseStamped, '/current_pose')
+        self.pcd_sub = Subscriber(self, PointCloud2, self.cfg.point_cloud_map_sub_topic)
+        self.pose_sub = Subscriber(self, PoseStamped, self.cfg.current_pose_sub_topic)
         
         self.sync = ApproximateTimeSynchronizer(
             [self.pcd_sub, self.pose_sub], 
@@ -109,7 +133,7 @@ class RiskEstimationNode(Node):
         # [Async Topic] obj_marker : Loose Sync (Nearest Search)
         self.obj_sub = self.create_subscription(
             MarkerArray, 
-            '/obj_marker', 
+            self.cfg.object_marker_sub_topic,
             self.obj_callback, 
             10
         )
@@ -165,7 +189,7 @@ class RiskEstimationNode(Node):
         
         stamp = pcd_msg.header.stamp
         
-        # 2. TF & Pose Publish
+        # 2. Publish TF & Pose
         self.publish_tf(pose_msg)
         
         # 3. Prepare Tracking Data
@@ -186,7 +210,6 @@ class RiskEstimationNode(Node):
         # [Visualizer] Tracking Results
         if len(tracked_boxes) > 0:
             self.viz.publish_tracked_markers(tracked_boxes, tracked_ids, stamp)
-            self.viz.publish_covariance_ellipses(self.tracker, tracked_ids, stamp, self.cfg.risk.chi2_threshold)
             
         self.viz.publish_trajectories(self.tracker, stamp)
         
@@ -257,7 +280,7 @@ class RiskEstimationNode(Node):
     def publish_pcd(self, points, stamp):
         msg = PointCloud2()
         msg.header.stamp = stamp
-        msg.header.frame_id = "map"
+        msg.header.frame_id = self.cfg.point_cloud_map_pub_topic_frame
         msg.height = 1
         msg.width = len(points)
         msg.fields = [

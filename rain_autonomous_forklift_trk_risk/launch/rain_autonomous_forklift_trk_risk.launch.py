@@ -22,7 +22,7 @@ def generate_launch_description():
         Node(
             package=package_name,
             executable='rain_autonomous_forklift_trk_risk',
-            name='rain_autonomous_forklift_trk_risk',
+            name='object_tracker_spatial_risk',
             output='screen',
             parameters=[config_file],
             arguments=['--ros-args', '--log-level', 'info']
