@@ -47,10 +47,10 @@ class GridAnalyzer:
         sensor_col, sensor_row = int(sensor_idx[0]), int(sensor_idx[1]) # (col, row)
 
         # 센서 위치 클리핑 및 범위 확인
-        s_pt_clipped = (np.clip(sensor_col, 0, self.grid_width-1), 
+        s_pt_clipped = (np.clip(sensor_col, 0, self.grid_width-1),
                         np.clip(sensor_row, 0, self.grid_height-1))
         
-        sensor_in_grid = (0 <= sensor_col < self.grid_width) and (0 <= sensor_row < self.grid_height)
+        sensor_in_grid = (0 <= sensor_col < self.grid_width) and (0 <= sensor_row < self.grid_height) # 센서가 그리드 내에 있는지 여부
 
         # 3. 장애물 셀 식별
         obs_xy = pcd_map_frame[:, :2] # (x, y)
@@ -82,9 +82,9 @@ class GridAnalyzer:
             line_cols, line_rows = self.get_line_coords(sensor_col, sensor_row, target_col, target_row)
             
             valid_line = (line_cols >= 0) & (line_cols < self.grid_width) & \
-                         (line_rows >= 0) & (line_rows < self.grid_height) 
-            line_cols = line_cols[valid_line] 
-            line_rows = line_rows[valid_line] 
+                         (line_rows >= 0) & (line_rows < self.grid_height) # 유효한 선 좌표 필터링
+            line_cols = line_cols[valid_line] # 유효한 열 좌표
+            line_rows = line_rows[valid_line] # 유효한 행 좌표
             
             if len(line_cols) == 0:
                 continue
@@ -111,14 +111,14 @@ class GridAnalyzer:
         # 5. 결과 적용
         self.occlusion_grid[vis_map == 1] = self.VISIBLE # 센싱 가능 영역 마킹
         
-        # 6. 장애물 셀 복원
+        # 6. 장애물 셀 복원 (장애물 마킹)
         self.occlusion_grid[unique_obs_indices[:, 1], unique_obs_indices[:, 0]] = self.OCCLUDED
         
         # 센서 위치는 VISIBLE로 설정
         if sensor_in_grid:
             self.occlusion_grid[sensor_row, sensor_col] = self.VISIBLE
 
-        return self.occlusion_grid
+        return self.occlusion_grid # 최종 occlusion 그리드 반환
 
     def get_line_coords(self, x1, y1, x2, y2):
         """Bresenham 알고리즘 (얇은 선 좌표 반환)"""

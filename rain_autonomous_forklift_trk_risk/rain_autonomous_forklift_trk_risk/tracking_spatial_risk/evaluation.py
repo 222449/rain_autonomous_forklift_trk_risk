@@ -23,13 +23,15 @@ class EvaluationTracker:
         print(f"[INFO] [EvaluationTracker]: 초기화 완료. Tracking {len(self.cell_coords)} cells.")
 
     def update(self, frame_id, prob_grid, case1_mask, case2_mask, case3_mask):
+        """매 프레임 호출되어 위험도 추적 데이터(그래프용) 업데이트"""
+        
         self.history['frame'].append(frame_id)
         
         for name, (r, c) in self.cell_coords.items():
             risk = prob_grid[r, c]
             case = 0
             
-            # [요청사항 반영] Frame 0일 때 초기값 0.5로 설정
+            # Frame 0일 때 초기값 0.5로 설정
             if frame_id == 0:
                 self.history[f'{name}_risk'].append(0.5) 
                 self.history[f'{name}_case'].append(0)
@@ -41,8 +43,15 @@ class EvaluationTracker:
                 self.history[f'{name}_risk'].append(risk)
                 self.history[f'{name}_case'].append(case)
 
+        # 콘솔에 간단한 진행 상황 출력
+        if frame_id % 30 == 0:
+            print(f"[EVALUATION] Frame {frame_id} processed.")
+            
     def save_plot(self, output_dir="."):
+        """노드 종료 시 호출되며, 추적된 대표 셀들의 위험도 변화를 그래프 파일로 저장"""
+        
         if not self.history['frame']:
+            print("[WARN] [EvaluationTracker]: 데이터가 수집되지 않았습니다. 그래프 생성을 건너뜁니다.")
             return
 
         frames = self.history['frame']
@@ -52,12 +61,12 @@ class EvaluationTracker:
             for name in self.cell_coords:
                 risk_data = self.history[f'{name}_risk']
                 (r, c) = self.cell_coords[name]
-                plt.plot(frames, risk_data, label=f'Cell $C_{name}$ at ({r}, {c})', linewidth=2) 
+                plt.plot(frames, risk_data, label=f'Cell {name}', linewidth=2)
             
             plt.xlabel('Time (Frame ID)', fontsize=14)
             plt.ylabel('Risk Probability', fontsize=14)
-            plt.title('Risk Over Time of Cells', fontsize=16)
-            plt.ylim(-0.05, 1.05)
+            plt.title('Risk Over Time', fontsize=16)
+            plt.ylim(-0.05, 1.05) # Y축 고정
             plt.grid(True, linestyle='--', alpha=0.6)
             plt.legend(fontsize=12)
             plt.tight_layout()

@@ -6,7 +6,7 @@ package_name = 'rain_autonomous_forklift_trk_risk'
 
 setup(
     name=package_name,
-    version='0.0.1',
+    version='0.0.0',
     # 'test' 디렉토리를 제외한 모든 패키지 자동 탐색
     packages=find_packages(exclude=['test']),
     data_files=[
