@@ -215,21 +215,3 @@ class Tracker3D:
                 continue
             
         return np.array(valid_bbs), np.array(valid_ids)
-
-    # def post_processing(self, config):
-    #     """전체 궤적에 대해 후처리(Smoothing) 수행"""
-    #     tra = {} # 필터링 된 Trajectory들을 저장할 딕셔너리
-        
-    #     # 죽은 궤적들에 대해
-    #     for key in self.dead_trajectories.keys():
-    #         track = self.dead_trajectories[key]
-    #         track.filtering(config)
-    #         tra[key] = track
-            
-    #     # active 궤적들에 대해
-    #     for key in self.active_trajectories.keys():
-    #         track = self.active_trajectories[key]
-    #         track.filtering(config)
-    #         tra[key] = track
-            
-    #     return tra
